@@ -118,8 +118,9 @@ try {
         );
         await new Promise((r) => setTimeout(r, SETTLE_MS));
         await page.evaluate(() => {
-            // Main's own folder rows are hidden until "Show folders" is on.
-            document.querySelector("#svn-subheader wa-switch").checked = true;
+            // Main's own folder rows are hidden until "Show folders" is on. A
+            // click, like a user's, fires the "change" the page listens for.
+            document.querySelector("#svn-subheader wa-switch").click();
             window.__sameDocument = true;
         });
         await new Promise((r) => setTimeout(r, 300));

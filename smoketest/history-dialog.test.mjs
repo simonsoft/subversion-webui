@@ -712,9 +712,10 @@ try {
     // 8. No console/page errors during the whole run.
     record("no console/page errors during the whole run", consoleErrors.length === 0, consoleErrors.join(" | "));
 
-    // 8b. "Folder only" toggle: a pure-CSS ":has()"/":state(checked)" show/hide
-    // (see page.mustache's own "#svn-history-dialog:has(wa-switch:state(checked))"
-    // rule) driven by the "log-item-own-change" class svn-log.lua's
+    // 8b. "Folder only" toggle: the switch's "change" listener mirrors it into
+    // "svn-history-folder-only" on the dialog, and a CSS rule hides entries
+    // (see page.mustache's own "#svn-history-dialog.svn-history-folder-only"
+    // rule) by the "log-item-own-change" class svn-log.lua's
     // render_log_item computes per entry -- no htmx request involved, so this
     // is checked against the separate log-report-folder-toggle.xml fixture
     // (one own-change entry, two descendant-only entries) on its own page,
@@ -754,8 +755,8 @@ try {
     // Chromium, even though a genuine user click does in a real browser --
     // an element.click() call (same technique this file already uses for
     // wa-details.open elsewhere) reliably toggles it instead, and is what's
-    // actually being tested here: the CSS ":has()"/":state(checked)" rule's
-    // reaction to the switch's checked state, not Puppeteer's own hit-testing.
+    // actually being tested here: the page's reaction to the switch's
+    // checked state, not Puppeteer's own hit-testing.
     await page.evaluate(() => document.getElementById("svn-history-folder-toggle").click());
     await new Promise((r) => setTimeout(r, 200));
     const folderToggleOn = await page.evaluate(() =>

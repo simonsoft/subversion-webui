@@ -444,6 +444,30 @@ document.addEventListener("wa-after-hide", (event) => {
         history.replaceState(history.state, "", url);
     }
 });
+
+// "Show folders" and "Folder only" each mirror their checked state into a
+// class on a fixed ancestor, which the CSS below keys off: "svn-show-folders"
+// on "#svn-subheader" (also rendered by the server for a switch that starts
+// checked, see page-subheader.mustache) and "svn-history-folder-only" on
+// "#svn-history-dialog". wa-switch only exposes its live state as
+// ":state(checked)" (its "checked" attribute is the initial value), but
+// while any rule in the page reads it through ":has()", e.g.
+// "#svn-subheader:has(wa-switch:state(checked)) ~ ...", Chromium answers
+// every custom-state change anywhere in the page with a broad restyle, not
+// limited to what that rule targets. Each wa-details sets its own
+// "animating" state while it opens, so "Expand all" restyled every History
+// entry once per entry: 10 s for 250 entries. Either switch's rules alone
+// did that, so neither may use ":has(:state())". wa-switch fires "change"
+// after updating "checked".
+document.addEventListener("change", (event) => {
+    const toggle = event.target;
+
+    if (toggle.matches?.("#svn-subheader > wa-switch")) {
+        toggle.parentElement.classList.toggle("svn-show-folders", toggle.checked);
+    } else if (toggle.id === "svn-history-folder-toggle") {
+        document.getElementById("svn-history-dialog")?.classList.toggle("svn-history-folder-only", toggle.checked);
+    }
+});
 </script>
 <style>
 wa-page {
@@ -566,15 +590,12 @@ nav[slot="subheader"] {
     transform: scaleX(-1);
 }
 
-/* Pure-CSS show/hide, no JS: wa-switch exposes its checked state via the
-   standard custom-element-internals ":state()" pseudo-class (confirmed via
-   a real browser -- unlike its "checked" *attribute*, which does NOT
-   reflect back when toggled by a user click, only on initial render), so
-   "#svn-subheader:has(...)" can react live to the switch without any
-   listener at all. ".svn-main" is #svn-subheader's own sibling (both direct
-   children of <wa-page>), so the general sibling combinator reaches it
-   directly. */
-#svn-subheader:has(wa-switch:not(:state(checked))) ~ .svn-main .dir {
+/* "Show folders" off hides the main listing's folders. The switch's state
+   is mirrored into "svn-show-folders" on "#svn-subheader" (see the "change"
+   listener above for why not ":has(wa-switch:state(checked))").
+   ".svn-main" is #svn-subheader's own sibling (both direct children of
+   <wa-page>), so the general sibling combinator reaches it directly. */
+#svn-subheader:not(.svn-show-folders) ~ .svn-main .dir {
     display: none;
 }
 
@@ -615,21 +636,19 @@ div.svn-main {
     max-width: 1620px;
 }
 
-/* "Folder only" toggle: same pure-CSS ":state(checked)" technique as
-   "Show folders" above, but opposite polarity -- checked here RESTRICTS
+/* "Folder only" toggle: same mirrored class as "Show folders" above
+   ("svn-history-folder-only" on the dialog), but opposite polarity -- checked here RESTRICTS
    the view (hides everything but entries touching the browsed folder's
    own path), where "Show folders"' checked state REVEALS more. A plain
    descendant combinator, not "~": unlike "Show folders" (a sibling of
-   ".svn-main"), the switch here and ".log-item" are both actual
-   descendants of "#svn-history-dialog" itself (the switch via its
-   "header-actions" slot, the entries via "#svn-history-content" nested
-   inside) -- a sibling combinator wouldn't even match. Entries lacking
+   ".svn-main"), the entries are descendants of "#svn-history-dialog"
+   itself (via "#svn-history-content" nested inside). Entries lacking
    ".log-item-own-change" entirely (e.g. because repo_root was absent
    from this History link -- see svn-log.lua's own render_context.
    own_relative_path) are all hidden once checked, the same class of
    degradation as changed-path links themselves falling back to plain
    unlinked text in that case. */
-#svn-history-dialog:has(wa-switch:state(checked)) wa-details.log-item:not(.log-item-own-change) {
+#svn-history-dialog.svn-history-folder-only wa-details.log-item:not(.log-item-own-change) {
     display: none;
 }
 
@@ -638,11 +657,10 @@ div.svn-main {
    render_log_item's own comment in svn-log.lua: a file has no
    descendants, so descendant_change can never be set), meaning the rule
    above would never hide anything for one regardless of the switch's own
-   state. Hidden entirely rather than left inert, using the same
-   ":has()"-reads-a-descendant-affects-a-sibling technique as the rule
-   above -- ".svn-log-file" is svn-log.lua's own preamble marking this
-   swapped-in response as file-scoped (see its own comment on
-   request_href/is_file). */
+   state. Hidden entirely rather than left inert, with ":has()" reading a
+   descendant's class to affect a sibling -- ".svn-log-file" is
+   svn-log.lua's own preamble marking this swapped-in response as
+   file-scoped (see its own comment on request_href/is_file). */
 #svn-history-dialog:has(.svn-log-file) #svn-history-folder-toggle {
     display: none;
 }
@@ -1149,10 +1167,10 @@ wa-tree.svn-nav .updir {
    svn-index.lua) are hidden in the nav tree specifically -- the main
    content panel always shows every entry mod_dav_svn returns regardless of
    this setting. Revealed by the same "Show folders" switch that already
-   reveals directories in the main panel (same ":not(:state(checked))"
-   condition as the ".svn-main .dir" rule above): one switch for "show
+   reveals directories in the main panel (same condition as the
+   ".svn-main .dir" rule above): one switch for "show
    everything this UI otherwise hides by default", nav and main alike. */
-#svn-subheader:has(wa-switch:not(:state(checked))) ~ nav[slot="navigation"] wa-tree.svn-nav .navhidden {
+#svn-subheader:not(.svn-show-folders) ~ nav[slot="navigation"] wa-tree.svn-nav .navhidden {
     display: none;
 }
 
