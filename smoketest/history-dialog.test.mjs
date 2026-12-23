@@ -434,6 +434,29 @@ try {
         JSON.stringify({ afterSummaryClick, afterSecondSummaryClick })
     );
 
+    // 3c. Arrow keys on a focused summary, as <wa-details> had them:
+    // Down/Right open, Up/Left close; Alt+Left (browser Back) is left alone.
+    await page.focus("details.log-item summary");
+    const arrowStates = [];
+    for (const key of ["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"]) {
+        await page.keyboard.press(key);
+        await new Promise((r) => setTimeout(r, 300));
+        arrowStates.push(await page.evaluate(() => document.querySelector("details.log-item").open));
+    }
+    record(
+        "arrow keys on a focused summary: Down opens, Up closes, Right opens, Left closes",
+        JSON.stringify(arrowStates) === "[true,false,true,false]",
+        JSON.stringify(arrowStates)
+    );
+    const altLeftPrevented = await page.evaluate(() => {
+        const summary = document.querySelector("details.log-item summary");
+        const event = new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true });
+        summary.dispatchEvent(event);
+        return event.defaultPrevented;
+    });
+    record("Alt+Left on a focused summary isn't intercepted", altLeftPrevented === false);
+    await page.evaluate(() => document.activeElement?.blur());
+
     // 4. "Expand all" opens every entry and relabels to "Collapse all".
     // Regression check alongside it: "#svn-history-content" is a fixed
     // "height" (not just a "max-height" cap), specifically so the

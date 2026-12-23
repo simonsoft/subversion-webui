@@ -408,6 +408,29 @@ document.addEventListener("toggle", (event) => {
     }
 }, true);
 
+// Arrow keys on an entry's summary, as <wa-details> had them: Up/Left
+// closes, Down/Right opens (Enter and Space are the summary's own).
+// Modified presses pass through, so Alt+Left still goes back.
+document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+    }
+
+    const item = event.target.closest?.("#svn-history-content details.log-item > summary")?.parentElement;
+
+    if (!item) {
+        return;
+    }
+
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        item.open = false;
+    } else if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+        event.preventDefault();
+        item.open = true;
+    }
+});
+
 // A "?history"/"?history=<filename>" page (see svn-index.lua) opens the
 // History dialog on load -- so once the user closes it, that param is
 // dropped from the address bar too, or reloading (or bookmarking, or
