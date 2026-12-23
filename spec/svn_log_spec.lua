@@ -516,9 +516,9 @@ describe("svn-log output_filter", function()
 </S:log-report>]]
         }, "/svn/demo1/trunk/")
 
-        assert.truthy(html:find('<div class="log-message-preview log-message-empty wa-color-text-quiet">', 1, true))
+        assert.truthy(html:find('<span class="log-message-preview log-message-empty wa-color-text-quiet">', 1, true))
         assert.truthy(html:find('<div class="log-message-full log-message-empty wa-flank wa-color-text-quiet">', 1, true))
-        assert.truthy(html:find('<div class="log-message-preview wa-color-text-quiet"><span>', 1, true))
+        assert.truthy(html:find('<span class="log-message-preview wa-color-text-quiet"><span>', 1, true))
         assert.truthy(html:find('<div class="log-message-full wa-flank wa-color-text-quiet">', 1, true))
     end)
 
@@ -536,7 +536,7 @@ describe("svn-log output_filter", function()
 </S:log-report>]]
         }, "/svn/demo1/trunk/")
 
-        assert.truthy(html:find('<div class="log-message-preview log-message-empty wa-color-text-quiet">', 1, true))
+        assert.truthy(html:find('<span class="log-message-preview log-message-empty wa-color-text-quiet">', 1, true))
         assert.truthy(html:find('<div class="log-message-full log-message-empty wa-flank wa-color-text-quiet">', 1, true))
     end)
 
@@ -850,7 +850,7 @@ describe("svn-log output_filter", function()
 </S:log-report>]]
         }, "/svn/demo1/trunk/?repo_root=/svn/demo1/")
 
-        assert.truthy(html:find('<wa-details class="log-item log-item-own-change">', 1, true))
+        assert.truthy(html:find('<details class="log-item log-item-own-change">', 1, true))
     end)
 
     it("marks a log-item log-item-descendant-change, not log-item-own-change, when only a child path changed", function()
@@ -867,7 +867,7 @@ describe("svn-log output_filter", function()
         }, "/svn/demo1/trunk/?repo_root=/svn/demo1/")
 
         assert.falsy(html:find('log-item-own-change', 1, true))
-        assert.truthy(html:find('<wa-details class="log-item log-item-descendant-change">', 1, true))
+        assert.truthy(html:find('<details class="log-item log-item-descendant-change">', 1, true))
     end)
 
     it("applies both classes together when a single revision changes both the folder itself and a descendant", function()
@@ -884,7 +884,7 @@ describe("svn-log output_filter", function()
 </S:log-report>]]
         }, "/svn/demo1/trunk/?repo_root=/svn/demo1/")
 
-        assert.truthy(html:find('<wa-details class="log-item log-item-own-change log-item-descendant-change">', 1, true))
+        assert.truthy(html:find('<details class="log-item log-item-own-change log-item-descendant-change">', 1, true))
     end)
 
     it("treats the repo root's own changed-path sentinel \"/\" as an own-change when browsing the repo root itself", function()
@@ -900,7 +900,7 @@ describe("svn-log output_filter", function()
 </S:log-report>]]
         }, "/svn/demo1/?repo_root=/svn/demo1/")
 
-        assert.truthy(html:find('<wa-details class="log-item log-item-own-change">', 1, true))
+        assert.truthy(html:find('<details class="log-item log-item-own-change">', 1, true))
     end)
 
     it("applies neither class when repo_root is absent, even for what would otherwise be an exact own-path match", function()
@@ -918,7 +918,7 @@ describe("svn-log output_filter", function()
 
         assert.falsy(html:find('log-item-own-change', 1, true))
         assert.falsy(html:find('log-item-descendant-change', 1, true))
-        assert.truthy(html:find('<wa-details class="log-item">', 1, true))
+        assert.truthy(html:find('<details class="log-item">', 1, true))
     end)
 
     it("compares own-change paths in percent-encoded space, matching a raw changed-path against an encoded browsed folder", function()
@@ -934,7 +934,7 @@ describe("svn-log output_filter", function()
 </S:log-report>]]
         }, "/svn/demo1/my%20dir/?repo_root=/svn/demo1/")
 
-        assert.truthy(html:find('<wa-details class="log-item log-item-own-change">', 1, true))
+        assert.truthy(html:find('<details class="log-item log-item-own-change">', 1, true))
     end)
 
     it("applies neither class, without crashing, when repo_root isn't actually a prefix of the browsed folder's own URL", function()
@@ -1005,7 +1005,7 @@ describe("svn-log output_filter", function()
 </S:log-report>]]
         }, "/svn/demo1/trunk/file.txt?repo_root=/svn/demo1/")
 
-        assert.truthy(html:find('<wa-details class="log-item log-item-own-change">', 1, true))
+        assert.truthy(html:find('<details class="log-item log-item-own-change">', 1, true))
         assert.falsy(html:find('log-item-descendant-change', 1, true))
     end)
 

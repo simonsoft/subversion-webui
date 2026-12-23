@@ -1260,13 +1260,13 @@ describe("svn-index output_filter", function()
 
         assert.truthy(html:find("#svn-subheader:not(.svn-show-folders) ~ .svn-main .dir {", 1, true))
         assert.truthy(html:find('#svn-subheader:not(.svn-show-folders) ~ nav[slot="navigation"] wa-tree.svn-nav .navhidden {', 1, true))
-        assert.truthy(html:find("#svn-history-dialog.svn-history-folder-only wa-details.log-item:not(.log-item-own-change) {", 1, true))
+        assert.truthy(html:find("#svn-history-dialog.svn-history-folder-only details.log-item:not(.log-item-own-change) {", 1, true))
         assert.truthy(html:find('toggle.parentElement.classList.toggle("svn-show-folders", toggle.checked)', 1, true))
         assert.truthy(html:find('classList.toggle("svn-history-folder-only", toggle.checked)', 1, true))
         -- The old ":has()" forms are gone.
         assert.falsy(html:find("#svn-subheader:has(wa-switch:not(:state(checked))) ~ .svn-main", 1, true))
         assert.falsy(html:find("#svn-subheader:has(wa-switch:not(:state(checked))) ~ nav", 1, true))
-        assert.falsy(html:find("#svn-history-dialog:has(wa-switch:state(checked)) wa-details", 1, true))
+        assert.falsy(html:find("#svn-history-dialog:has(wa-switch:state(checked))", 1, true))
     end)
 
     it("never starts \"Show folders\" checked when SVN_INDEX_HIDE_DIR is unset", function()

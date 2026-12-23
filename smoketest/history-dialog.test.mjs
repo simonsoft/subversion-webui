@@ -252,7 +252,6 @@ try {
     await page.evaluate(() =>
         Promise.all([
             customElements.whenDefined("wa-dialog"),
-            customElements.whenDefined("wa-details"),
             customElements.whenDefined("wa-button"),
             customElements.whenDefined("wa-switch"),
             customElements.whenDefined("wa-format-date"),
@@ -263,7 +262,7 @@ try {
 
     // 1. All entries start collapsed.
     const initialStates = await page.evaluate(() =>
-        [...document.querySelectorAll("wa-details.log-item")].map((d) => d.open)
+        [...document.querySelectorAll("details.log-item")].map((d) => d.open)
     );
     record(
         "3 entries present, all start collapsed",
@@ -272,6 +271,19 @@ try {
     );
 
     await page.screenshot({ path: path.join(OUTPUT_DIR, "01-collapsed.png"), fullPage: true });
+
+    // Web Awesome's native styles take every <details> out of scroll
+    // anchoring; page.mustache puts each entry back in (but not its
+    // contents), or "Expand all" jumps the view to entries far above.
+    const anchoring = await page.evaluate(() => {
+        const item = document.querySelector("details.log-item");
+        return { item: getComputedStyle(item).overflowAnchor, summary: getComputedStyle(item.querySelector("summary")).overflowAnchor };
+    });
+    record(
+        "entries take part in scroll anchoring, their contents don't",
+        anchoring.item === "auto" && anchoring.summary === "none",
+        JSON.stringify(anchoring)
+    );
 
     // Regression check: all 3 entries' collapsed message previews must
     // start at exactly the same horizontal position, regardless of
@@ -298,7 +310,7 @@ try {
     // should render much narrower than the 4rem/64px column it sits
     // inside.
     const revisionSizes = await page.evaluate(() => {
-        const item = document.querySelectorAll("wa-details.log-item")[0];
+        const item = document.querySelectorAll("details.log-item")[0];
         const slot = item.querySelector(".log-revision-slot");
         const badge = item.querySelector(".revision-badge");
         return { slotWidth: slot.getBoundingClientRect().width, badgeWidth: badge.getBoundingClientRect().width };
@@ -369,11 +381,11 @@ try {
     // this, then leaves it open (the next assertion block re-derives
     // state fresh rather than assuming collapsed).
     await page.evaluate(() => {
-        document.querySelectorAll("wa-details.log-item")[0].open = true;
+        document.querySelectorAll("details.log-item")[0].open = true;
     });
     await new Promise((r) => setTimeout(r, 150));
     const indentCheck = await page.evaluate(() => {
-        const item = document.querySelectorAll("wa-details.log-item")[0];
+        const item = document.querySelectorAll("details.log-item")[0];
         const dateLeft = item.querySelector("wa-format-date").getBoundingClientRect().left;
         const bodyLeft = item.querySelector(".log-body").getBoundingClientRect().left;
         return { dateLeft, bodyLeft };
@@ -384,7 +396,7 @@ try {
         JSON.stringify(indentCheck)
     );
     await page.evaluate(() => {
-        document.querySelectorAll("wa-details.log-item")[0].open = false;
+        document.querySelectorAll("details.log-item")[0].open = false;
     });
     await new Promise((r) => setTimeout(r, 150));
 
@@ -402,11 +414,25 @@ try {
     await page.evaluate(() => {
         document.querySelectorAll("a.revision-badge").forEach((a) => a.addEventListener("click", (e) => e.preventDefault()));
     });
-    const firstBadge = await page.$("wa-details.log-item a.revision-badge");
+    const firstBadge = await page.$("details.log-item a.revision-badge");
     await firstBadge.click();
     await new Promise((r) => setTimeout(r, 150));
-    const afterBadgeClick = await page.evaluate(() => document.querySelector("wa-details.log-item").open);
+    const afterBadgeClick = await page.evaluate(() => document.querySelector("details.log-item").open);
     record("clicking revision-badge link does not toggle the details open", afterBadgeClick === false);
+
+    // 3b. A real click on an entry's summary (outside its links) opens
+    // it, and a second one closes it again.
+    await page.click("details.log-item .log-author");
+    await new Promise((r) => setTimeout(r, 300));
+    const afterSummaryClick = await page.evaluate(() => document.querySelector("details.log-item").open);
+    await page.click("details.log-item .log-author");
+    await new Promise((r) => setTimeout(r, 300));
+    const afterSecondSummaryClick = await page.evaluate(() => document.querySelector("details.log-item").open);
+    record(
+        "clicking an entry's summary opens it, clicking again closes it",
+        afterSummaryClick === true && afterSecondSummaryClick === false,
+        JSON.stringify({ afterSummaryClick, afterSecondSummaryClick })
+    );
 
     // 4. "Expand all" opens every entry and relabels to "Collapse all".
     // Regression check alongside it: "#svn-history-content" is a fixed
@@ -421,7 +447,7 @@ try {
     await page.click("#svn-history-expand-toggle");
     await new Promise((r) => setTimeout(r, 200));
     let state = await page.evaluate(() => ({
-        states: [...document.querySelectorAll("wa-details.log-item")].map((d) => d.open),
+        states: [...document.querySelectorAll("details.log-item")].map((d) => d.open),
         label: document.getElementById("svn-history-expand-toggle").textContent.trim(),
     }));
     record("Expand all opens every entry", state.states.every((o) => o === true), JSON.stringify(state.states));
@@ -487,7 +513,7 @@ try {
     // glyph metrics -- verified here via actual rendered x-positions, not
     // just "both use wa-flank so it should be fine".
     const iconAlignment = await page.evaluate(() => {
-        const item = [...document.querySelectorAll("wa-details.log-item")].find(
+        const item = [...document.querySelectorAll("details.log-item")].find(
             (el) => el.querySelector(".changed-paths li")
         );
         const messageIcon = item.querySelector(".log-message-full wa-icon");
@@ -559,7 +585,7 @@ try {
     await page.click("#svn-history-expand-toggle");
     await new Promise((r) => setTimeout(r, 200));
     state = await page.evaluate(() => ({
-        states: [...document.querySelectorAll("wa-details.log-item")].map((d) => d.open),
+        states: [...document.querySelectorAll("details.log-item")].map((d) => d.open),
         label: document.getElementById("svn-history-expand-toggle").textContent.trim(),
     }));
     record("clicking toggle again collapses every entry", state.states.every((o) => o === false));
@@ -569,7 +595,7 @@ try {
     // all" (not stuck on "Collapse all"), then the toggle must correctly
     // open the remaining entries and relabel to "Collapse all".
     await page.evaluate(() => {
-        document.querySelectorAll("wa-details.log-item")[1].open = true;
+        document.querySelectorAll("details.log-item")[1].open = true;
     });
     await new Promise((r) => setTimeout(r, 100));
     const labelWithOneOpen = await page.evaluate(() =>
@@ -580,7 +606,7 @@ try {
     await page.click("#svn-history-expand-toggle");
     await new Promise((r) => setTimeout(r, 200));
     state = await page.evaluate(() => ({
-        states: [...document.querySelectorAll("wa-details.log-item")].map((d) => d.open),
+        states: [...document.querySelectorAll("details.log-item")].map((d) => d.open),
         label: document.getElementById("svn-history-expand-toggle").textContent.trim(),
     }));
     record(
@@ -602,7 +628,7 @@ try {
     // be backwards: clicking it would try to open already-closed entries,
     // not collapse anything).
     await page.evaluate(() => {
-        document.querySelectorAll("wa-details.log-item").forEach((item) => { item.open = false; });
+        document.querySelectorAll("details.log-item").forEach((item) => { item.open = false; });
     });
     await new Promise((r) => setTimeout(r, 100));
     const labelAfterManualCloseAll = await page.evaluate(() =>
@@ -619,7 +645,7 @@ try {
     // to "Collapse all" -- this is the exact scenario reported: label
     // stuck on "Expand all" while every entry is actually already open.
     await page.evaluate(() => {
-        document.querySelectorAll("wa-details.log-item").forEach((item) => { item.open = true; });
+        document.querySelectorAll("details.log-item").forEach((item) => { item.open = true; });
     });
     await new Promise((r) => setTimeout(r, 100));
     const labelAfterManualOpenAll = await page.evaluate(() =>
@@ -664,20 +690,20 @@ try {
     const openHarnessAt = async (query) => {
         await page.goto(`http://127.0.0.1:${port}/${query}`, { waitUntil: "networkidle0" });
         await page.evaluate(() =>
-            Promise.all([customElements.whenDefined("wa-dialog"), customElements.whenDefined("wa-details")])
+            customElements.whenDefined("wa-dialog")
         );
         await new Promise((r) => setTimeout(r, 300));
     };
 
     await openHarnessAt("?p=3&history=read%20me.txt#entry");
-    // An entry's own <wa-details> collapsing fires wa-after-hide inside the
-    // dialog too -- that must not count as the dialog closing.
+    // Collapsing an entry inside the dialog must not count as the dialog
+    // closing.
     const searchAfterEntryCollapse = await page.evaluate(
         () =>
             new Promise((resolve) => {
-                const item = document.querySelector("wa-details.log-item");
-                item.addEventListener("wa-after-show", () => {
-                    item.addEventListener("wa-after-hide", () => setTimeout(() => resolve(window.location.search), 0), { once: true });
+                const item = document.querySelector("details.log-item");
+                item.addEventListener("toggle", () => {
+                    item.addEventListener("toggle", () => setTimeout(() => resolve(window.location.search), 300), { once: true });
                     item.open = false;
                 }, { once: true });
                 item.open = true;
@@ -724,14 +750,13 @@ try {
     await page.evaluate(() =>
         Promise.all([
             customElements.whenDefined("wa-dialog"),
-            customElements.whenDefined("wa-details"),
             customElements.whenDefined("wa-switch"),
         ])
     );
     await new Promise((r) => setTimeout(r, 300));
 
     const folderToggleInitial = await page.evaluate(() =>
-        [...document.querySelectorAll("wa-details.log-item")].map((el) => ({
+        [...document.querySelectorAll("details.log-item")].map((el) => ({
             ownChange: el.classList.contains("log-item-own-change"),
             visible: getComputedStyle(el).display !== "none",
         }))
@@ -754,13 +779,13 @@ try {
     // <input> through its shadow-DOM <label>/<slot> wrapping in headless
     // Chromium, even though a genuine user click does in a real browser --
     // an element.click() call (same technique this file already uses for
-    // wa-details.open elsewhere) reliably toggles it instead, and is what's
+    // details.open elsewhere) reliably toggles it instead, and is what's
     // actually being tested here: the page's reaction to the switch's
     // checked state, not Puppeteer's own hit-testing.
     await page.evaluate(() => document.getElementById("svn-history-folder-toggle").click());
     await new Promise((r) => setTimeout(r, 200));
     const folderToggleOn = await page.evaluate(() =>
-        [...document.querySelectorAll("wa-details.log-item")].map((el) => ({
+        [...document.querySelectorAll("details.log-item")].map((el) => ({
             ownChange: el.classList.contains("log-item-own-change"),
             visible: getComputedStyle(el).display !== "none",
         }))
@@ -779,16 +804,16 @@ try {
     // re-click, no JS wiring beyond the CSS rule itself. Simulated here by
     // injecting a plain descendant-only entry (no "log-item-own-change"
     // class) directly, since CSS class/tag selectors match regardless of
-    // whether the custom element's own JS has upgraded the node.
+    // what the entry contains.
     await page.evaluate(() => {
         const container = document.getElementById("svn-history-content");
-        const appended = document.createElement("wa-details");
+        const appended = document.createElement("details");
         appended.className = "log-item log-item-descendant-change";
         container.appendChild(appended);
     });
     await new Promise((r) => setTimeout(r, 100));
     const appendedEntryVisible = await page.evaluate(() => {
-        const items = document.querySelectorAll("wa-details.log-item");
+        const items = document.querySelectorAll("details.log-item");
         return getComputedStyle(items[items.length - 1]).display !== "none";
     });
     record(
@@ -799,7 +824,7 @@ try {
     await page.evaluate(() => document.getElementById("svn-history-folder-toggle").click());
     await new Promise((r) => setTimeout(r, 200));
     const folderToggleOff = await page.evaluate(() =>
-        [...document.querySelectorAll("wa-details.log-item")].map((el) => getComputedStyle(el).display !== "none")
+        [...document.querySelectorAll("details.log-item")].map((el) => getComputedStyle(el).display !== "none")
     );
     record(
         "folder toggle: clicking again shows every entry again, including the appended one",
@@ -826,7 +851,7 @@ try {
     await page.setViewport({ width: 1200, height: 900 });
     await page.goto(`http://127.0.0.1:${port}/desktop`, { waitUntil: "networkidle0" });
     await page.evaluate(() =>
-        Promise.all([customElements.whenDefined("wa-details"), customElements.whenDefined("wa-icon")])
+        customElements.whenDefined("wa-icon")
     );
 
     const desktopCollapsed = await page.evaluate(() => {
@@ -902,7 +927,7 @@ try {
     // bound, should be what's controlling both widths at both sizes.
     await page.setViewport({ width: 1800, height: 900 });
     await page.evaluate(() =>
-        Promise.all([customElements.whenDefined("wa-details"), customElements.whenDefined("wa-icon")])
+        customElements.whenDefined("wa-icon")
     );
     const desktopWide = await page.evaluate(() => {
         const items = [...document.querySelectorAll(".log-item")];
@@ -979,7 +1004,7 @@ try {
     // needed to shrink past its own preferred size.
     await page.setViewport({ width: 1000, height: 900 });
     await page.evaluate(() =>
-        Promise.all([customElements.whenDefined("wa-details"), customElements.whenDefined("wa-icon")])
+        customElements.whenDefined("wa-icon")
     );
     const desktopNarrow = await page.evaluate(() => {
         const items = [...document.querySelectorAll(".log-item")];
@@ -1015,7 +1040,7 @@ try {
     await page.setViewport({ width: 400, height: 900 });
     await page.goto(`http://127.0.0.1:${port}/mobile`, { waitUntil: "networkidle0" });
     await page.evaluate(() =>
-        Promise.all([customElements.whenDefined("wa-details"), customElements.whenDefined("wa-icon")])
+        customElements.whenDefined("wa-icon")
     );
 
     const mobileCollapsed = await page.evaluate(() => {
