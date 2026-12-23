@@ -245,7 +245,7 @@ document.addEventListener("htmx:after:swap", (event) => {
 // never touching any already-rendered entry's own "open" state. So unlike
 // the full-dialog-swap case above, the toggle's label is never reset here
 // -- only re-derived from current reality, via the exact same
-// wa-show/wa-hide-driven sync used for manual per-entry toggling
+// "toggle"-driven sync used for manual per-entry toggling
 // (scheduleHistoryExpandToggleLabelSync, below): if the label already read
 // "Collapse all" before this append, the newly-appended (collapsed)
 // entries mean that's no longer true, and this is the only place that
@@ -338,7 +338,7 @@ document.addEventListener("htmx:before:request", (event) => {
 // directly: this script block runs in <head>, before <body> exists, so a
 // direct getElementById(...).addEventListener(...) here would find
 // nothing -- the same reason every other listener in this file is
-// registered on document. Re-queries wa-details.log-item at click time
+// registered on document. Re-queries details.log-item at click time
 // for the same "swapped in fresh" reason -- there's no fixed set of
 // elements to bind to once, up front.
 document.addEventListener("click", (event) => {
@@ -346,13 +346,13 @@ document.addEventListener("click", (event) => {
         return;
     }
 
-    const items = document.querySelectorAll("#svn-history-content wa-details.log-item");
+    const items = document.querySelectorAll("#svn-history-content details.log-item");
 
     // "Expand all" while any entry is still collapsed (open them all);
     // once every entry is already open, the same click collapses them
     // all back down -- a stateful toggle, not a one-shot action. Doesn't
-    // set the label itself -- see the "wa-show"/"wa-hide" listeners below,
-    // which this bulk-set also drives.
+    // set the label itself -- see the "toggle" listener below, which this
+    // bulk-set also drives.
     const opening = [...items].some((item) => !item.open);
 
     items.forEach((item) => { item.open = opening; });
@@ -366,35 +366,28 @@ function setHistoryExpandToggleLabel(allOpen) {
     }
 }
 
-// Each <wa-details class="log-item"> is independently expandable by
+// Each <details class="log-item"> is independently expandable by
 // clicking its own summary directly, not just via "#svn-history-expand-
 // toggle" above -- without this, manually opening/closing entries one at
 // a time leaves the toggle's label stale (e.g. every entry manually
 // opened, but the button still reads "Expand all", when clicking it
-// would now actually collapse everything). "wa-show"/"wa-hide" (bubbles,
-// composed -- confirmed against Web Awesome's own source) fire on the
-// <wa-details> host itself whenever "open" changes, whether from a real
-// click or a script setting the property directly (as the bulk toggle
-// above does), so recomputing here covers every way an entry's state can
-// change, uniformly.
+// would now actually collapse everything). <details> fires "toggle"
+// whenever "open" changes, whether from a real click or a script setting
+// the property directly (as the bulk toggle above does), so recomputing
+// here covers every way an entry's state can change, uniformly. "toggle"
+// doesn't bubble, hence the capture-phase listener on document.
 //
-// Deliberately deferred via requestAnimationFrame, not recomputed
-// immediately on each event: a bulk toggle sets "open" on every item in
-// one synchronous loop, firing one "wa-show"/"wa-hide" per item --
-// reacting to each individually would mean trusting a specific firing
-// order to land on the correct final state last, risking a visible
-// flicker between transitional states first. requestAnimationFrame is
-// guaranteed by the event-loop spec to run only after the entire
-// microtask queue -- including every one of those events' own dispatch,
-// however many fire and in whatever order -- has fully drained, so
-// recomputing there always reads settled state. The
-// "historyExpandToggleSyncScheduled" guard then collapses however many
-// events fired in one burst into a single recompute rather than one per
-// event.
+// Deferred via requestAnimationFrame, not recomputed on each event: a
+// bulk toggle sets "open" on every item in one synchronous loop, queuing
+// one "toggle" task per item, and the
+// "historyExpandToggleSyncScheduled" guard collapses that burst into one
+// recompute per frame rather than one per item. The recompute reads each
+// item's "open" property, which the loop has already set in full before
+// any of those tasks runs, so it never sees a transitional state.
 let historyExpandToggleSyncScheduled = false;
 
 function syncHistoryExpandToggleLabel() {
-    const items = document.querySelectorAll("#svn-history-content wa-details.log-item");
+    const items = document.querySelectorAll("#svn-history-content details.log-item");
     setHistoryExpandToggleLabel(items.length > 0 && [...items].every((item) => item.open));
 }
 
@@ -409,14 +402,32 @@ function scheduleHistoryExpandToggleLabelSync() {
     });
 }
 
-document.addEventListener("wa-show", (event) => {
-    if (event.target.closest?.("#svn-history-content wa-details.log-item")) {
+document.addEventListener("toggle", (event) => {
+    if (event.target.matches?.("#svn-history-content details.log-item")) {
         scheduleHistoryExpandToggleLabelSync();
     }
-});
-document.addEventListener("wa-hide", (event) => {
-    if (event.target.closest?.("#svn-history-content wa-details.log-item")) {
-        scheduleHistoryExpandToggleLabelSync();
+}, true);
+
+// Arrow keys on an entry's summary, as <wa-details> had them: Up/Left
+// closes, Down/Right opens (Enter and Space are the summary's own).
+// Modified presses pass through, so Alt+Left still goes back.
+document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+    }
+
+    const item = event.target.closest?.("#svn-history-content details.log-item > summary")?.parentElement;
+
+    if (!item) {
+        return;
+    }
+
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        item.open = false;
+    } else if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+        event.preventDefault();
+        item.open = true;
     }
 });
 
@@ -429,9 +440,8 @@ document.addEventListener("wa-hide", (event) => {
 // and so is the rest of the URL, fragment included. (URLSearchParams
 // re-encodes the params it keeps, but the only other one a page URL ever
 // carries is "p", a plain revision number.) "wa-after-hide" bubbles up
-// from every Web Awesome element inside the dialog too (an entry's own
-// <wa-details> collapsing, a tooltip), so only the dialog's own event
-// counts.
+// from every Web Awesome element inside the dialog too (a tooltip, say),
+// so only the dialog's own event counts.
 document.addEventListener("wa-after-hide", (event) => {
     if (event.target.id !== "svn-history-dialog") {
         return;
@@ -454,11 +464,11 @@ document.addEventListener("wa-after-hide", (event) => {
 // while any rule in the page reads it through ":has()", e.g.
 // "#svn-subheader:has(wa-switch:state(checked)) ~ ...", Chromium answers
 // every custom-state change anywhere in the page with a broad restyle, not
-// limited to what that rule targets. Each wa-details sets its own
-// "animating" state while it opens, so "Expand all" restyled every History
-// entry once per entry: 10 s for 250 entries. Either switch's rules alone
-// did that, so neither may use ":has(:state())". wa-switch fires "change"
-// after updating "checked".
+// limited to what that rule targets. History entries were <wa-details>,
+// which sets its own "animating" state while it opens, so "Expand all"
+// restyled every entry once per entry: 10 s for 250 entries. Either
+// switch's rules alone did that, so neither may use ":has(:state())".
+// wa-switch fires "change" after updating "checked".
 document.addEventListener("change", (event) => {
     const toggle = event.target;
 
@@ -648,7 +658,7 @@ div.svn-main {
    own_relative_path) are all hidden once checked, the same class of
    degradation as changed-path links themselves falling back to plain
    unlinked text in that case. */
-#svn-history-dialog.svn-history-folder-only wa-details.log-item:not(.log-item-own-change) {
+#svn-history-dialog.svn-history-folder-only details.log-item:not(.log-item-own-change) {
     display: none;
 }
 
@@ -665,7 +675,7 @@ div.svn-main {
     display: none;
 }
 
-/* One <wa-details class="log-item"> per History entry (see
+/* One <details class="log-item"> per History entry (see
    log-item.mustache) -- independent expand/collapse (no shared "name"
    attribute), consistent vertical rhythm across entries via flex+gap
    rather than per-item margins. --log-revision-column is the single
@@ -674,18 +684,94 @@ div.svn-main {
    underneath the revision badge (".log-revision-slot",
    ".log-message-preview", ".log-body", all below) keys off this one
    value. Deliberately "rem", not "em": different elements using it live
-   in different parts of wa-details' own internals (its summary slot vs.
-   its default content slot), which can have different computed
-   font-sizes -- a real risk, not just caution, confirmed via a real
-   browser measurably misaligning two elements that used "em" here
-   instead. "rem" is always relative to the root font-size, so every use
-   resolves to the identical pixel value regardless of local font-size
-   context. */
+   in the summary and in the body, which needn't share a computed
+   font-size -- a real risk, not just caution: when entries were
+   <wa-details>, a real browser measurably misaligned two elements that
+   used "em" here instead. "rem" is always relative to the root
+   font-size, so every use resolves to the identical pixel value
+   regardless of local font-size context. */
 .svn-log {
     --log-revision-column: 4rem;
     display: flex;
     flex-direction: column;
     gap: var(--wa-space-xs);
+}
+
+/* Entries are native <details>, not <wa-details>: opening one with
+   <wa-details> forces a style recalc and a layout (its open animation
+   reads getComputedStyle and scrollHeight), so "Expand all" cost one of
+   each per entry, each growing with the list: the page froze for about
+   5 s with 450 entries, against about 0.6 s with native <details>. Web Awesome's own native styles
+   (native.css, part of webawesome.css) already give a <details> the
+   <wa-details> look; the rules below close the remaining gaps.
+   native.css spaces consecutive blocks apart ("margin-block-end" on any
+   <details> followed by a sibling), which ".svn-log"'s own gap already
+   does here. Its inline padding applies only while [open], which would
+   shift the body sideways as soon as a close starts animating, so it's
+   constant here instead, with the summary's matching negative margin; the
+   block padding moves from the <details> and its ::details-content onto
+   ".log-body", inside the part that animates. The summary's gap is
+   <wa-details>' own spacing between the summary and its chevron.
+   native.css also takes every <details> out of scroll anchoring
+   ("overflow-anchor: none"), which left nothing in the list to anchor on:
+   "Expand all" then kept the scroll offset instead of the entry at the
+   top of the view, jumping to entries far above. Each entry is eligible
+   again here, but not its contents, which is how <wa-details> behaved
+   (its host was eligible, its shadow <details> wasn't). */
+details.log-item {
+    margin: 0;
+    padding: 0 var(--wa-space-m);
+    overflow-anchor: auto;
+}
+
+details.log-item > * {
+    overflow-anchor: none;
+}
+
+details.log-item[open] {
+    padding-block-end: 0;
+}
+
+details.log-item[open]::details-content {
+    padding-block-start: 0;
+}
+
+details.log-item > summary {
+    margin-inline: calc(-1 * var(--wa-space-m));
+    gap: var(--wa-space-m);
+}
+
+details.log-item .log-body {
+    padding-block: var(--wa-space-m);
+}
+
+/* <wa-details>' open/close animation, in CSS: height and opacity, with
+   its own duration and easing. "interpolate-size" is what lets
+   "block-size" animate to and from "auto"; a browser without it (as of
+   writing, everything but Chromium) skips the height animation: an entry
+   opens at full height, fading in, and closes at once.
+   "content-visibility" is what <details> toggles to hide its content;
+   "allow-discrete" keeps the content rendered until a close has finished
+   animating. Off for anyone who asked for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+    details.log-item {
+        interpolate-size: allow-keywords;
+    }
+
+    details.log-item::details-content {
+        block-size: 0;
+        opacity: 0;
+        overflow: clip;
+        transition:
+            block-size var(--wa-transition-normal) var(--wa-transition-easing),
+            opacity var(--wa-transition-normal) var(--wa-transition-easing),
+            content-visibility var(--wa-transition-normal) allow-discrete;
+    }
+
+    details.log-item[open]::details-content {
+        block-size: auto;
+        opacity: 1;
+    }
 }
 
 /* The continuous-scroll sentinel (see log-more.mustache) -- a direct child
@@ -743,10 +829,11 @@ a.revision-badge {
     display: flex;
     flex-direction: column;
     gap: var(--wa-space-2xs);
-    /* wa-details' own shadow-DOM header doesn't stretch this slotted div to
-       the header's full available width -- left implicit, it's shrink-to-
-       fit around its own content instead, and that shrink-to-fit width
-       varies slightly per entry. Harmless in the column layout above, but
+    /* The <summary> (a flex row, per Web Awesome's native styles) doesn't
+       stretch this span to its full available width -- left implicit,
+       it's shrink-to-fit around its own content instead, and that
+       shrink-to-fit width varies slightly per entry. Harmless in the
+       column layout above, but
        breaks the desktop row below: ".log-summary-meta"'s own flex-grow
        needs real leftover row space to absorb, which a shrink-to-fit
        container -- sized to exactly fit its children, with nothing left
@@ -860,7 +947,7 @@ wa-page[view='desktop'] .log-author strong {
    -webkit-box, not a fade-gradient overlay -- this app targets evergreen
    Chromium/Firefox/Safari, which all implement these (nominally
    WebKit-prefixed, now universal) properties, simpler and more robust
-   than a gradient mask over wa-details' own light/dark theme tokens, with
+   than a gradient mask over the entry's own light/dark theme tokens, with
    no separate overflow-detection needed either. Hidden entirely once the
    entry is expanded (see ".log-item[open]" below) -- the full message
    takes over instead, so the same text is never shown twice at once.

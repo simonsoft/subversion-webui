@@ -492,9 +492,9 @@ busted spec/
 
 The tests above run `output_filter` against the real `luaexpat`/`lustache`
 dependencies, but everything downstream of its own HTML string -- whether
-the real Web Awesome custom elements (`<wa-details>`, `<wa-dialog>`,
-`<wa-format-date>`) actually behave as documented once loaded in a real
-browser, and whether the CSS two-line clamp on each entry's collapsed
+the real Web Awesome custom elements (`<wa-dialog>`, `<wa-format-date>`)
+and the native `<details>` entries actually behave as documented once
+loaded in a real browser, and whether the CSS two-line clamp on each entry's collapsed
 preview actually clamps to the correct pixel height -- is outside what a
 pure-Lua `busted` test can verify at all. `smoketest/` is a separate,
 optional, Puppeteer-driven check that renders the real `svn-log.lua`
