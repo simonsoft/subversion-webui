@@ -1219,8 +1219,10 @@ describe("svn-index output_filter", function()
         -- Nav walks the browsed path open on a direct page load, but a
         -- navhidden directory on that path would stay hidden while the
         -- switch is off -- so the page renders it already checked.
+        -- The subheader carries the switch's state as "svn-show-folders"
+        -- (page.mustache's CSS keys off it), rendered to match.
         local function switch_for(path)
-            return run_filter({
+            local html = run_filter({
                 [[<svn version="1.14.1 (r1886195)" href="http://subversion.apache.org/">
 <index rev="7" path="]] .. path .. [[" base="demo1">
 <file name="README.md" href="README.md" />
@@ -1228,17 +1230,43 @@ describe("svn-index output_filter", function()
 </svn>]]
             }, "/svn/demo1" .. path,
                 { SVN_INDEX_TEMPLATE = "wa-page", SVN_INDEX_HIDE_DIR = "^\\." }
-            ):match('<wa%-switch class="wa%-font%-size%-s"[^>]*>Show folders</wa%-switch>')
+            )
+            return html:match('<nav slot="subheader" id="svn%-subheader" class="[^"]*">') .. html:match('<wa%-switch class="wa%-font%-size%-s"[^>]*>Show folders</wa%-switch>')
         end
 
+        local checked = '<nav slot="subheader" id="svn-subheader" class="wa-split wa-gap-m svn-show-folders">'
+            .. '<wa-switch class="wa-font-size-s" checked>Show folders</wa-switch>'
+        local unchecked = '<nav slot="subheader" id="svn-subheader" class="wa-split wa-gap-m">'
+            .. '<wa-switch class="wa-font-size-s">Show folders</wa-switch>'
+
         -- An ancestor on the path matches.
-        assert.are.equal('<wa-switch class="wa-font-size-s" checked>Show folders</wa-switch>', switch_for("/trunk/.cms/config/"))
+        assert.are.equal(checked, switch_for("/trunk/.cms/config/"))
         -- The browsed directory itself matches.
-        assert.are.equal('<wa-switch class="wa-font-size-s" checked>Show folders</wa-switch>', switch_for("/trunk/.cms/"))
+        assert.are.equal(checked, switch_for("/trunk/.cms/"))
         -- Nothing on the path matches.
-        assert.are.equal('<wa-switch class="wa-font-size-s">Show folders</wa-switch>', switch_for("/trunk/config/"))
+        assert.are.equal(unchecked, switch_for("/trunk/config/"))
         -- Repo root: no path segments at all.
-        assert.are.equal('<wa-switch class="wa-font-size-s">Show folders</wa-switch>', switch_for("/"))
+        assert.are.equal(unchecked, switch_for("/"))
+    end)
+
+    it("keys the \"Show folders\" and \"Folder only\" rules off mirrored classes, not \":has(wa-switch:state(checked))\"", function()
+        local html = run_filter({
+            [[<svn version="1.14.1 (r1886195)" href="http://subversion.apache.org/">
+<index rev="7" path="/trunk/" base="demo1">
+<file name="README.md" href="README.md" />
+</index>
+</svn>]]
+        }, "/svn/demo1/trunk/", { SVN_INDEX_TEMPLATE = "wa-page" })
+
+        assert.truthy(html:find("#svn-subheader:not(.svn-show-folders) ~ .svn-main .dir {", 1, true))
+        assert.truthy(html:find('#svn-subheader:not(.svn-show-folders) ~ nav[slot="navigation"] wa-tree.svn-nav .navhidden {', 1, true))
+        assert.truthy(html:find("#svn-history-dialog.svn-history-folder-only wa-details.log-item:not(.log-item-own-change) {", 1, true))
+        assert.truthy(html:find('toggle.parentElement.classList.toggle("svn-show-folders", toggle.checked)', 1, true))
+        assert.truthy(html:find('classList.toggle("svn-history-folder-only", toggle.checked)', 1, true))
+        -- The old ":has()" forms are gone.
+        assert.falsy(html:find("#svn-subheader:has(wa-switch:not(:state(checked))) ~ .svn-main", 1, true))
+        assert.falsy(html:find("#svn-subheader:has(wa-switch:not(:state(checked))) ~ nav", 1, true))
+        assert.falsy(html:find("#svn-history-dialog:has(wa-switch:state(checked)) wa-details", 1, true))
     end)
 
     it("never starts \"Show folders\" checked when SVN_INDEX_HIDE_DIR is unset", function()
