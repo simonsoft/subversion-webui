@@ -450,12 +450,15 @@ document.addEventListener("wa-after-hide", (event) => {
 // on "#svn-subheader" (also rendered by the server for a switch that starts
 // checked, see page-subheader.mustache) and "svn-history-folder-only" on
 // "#svn-history-dialog". wa-switch only exposes its live state as
-// ":state(checked)" (its "checked" attribute is the initial value), but a
-// rule like "#svn-subheader:has(wa-switch:state(checked)) ~ ..." made
-// Chromium restyle everything the rule targets on every custom-state change
-// anywhere in the page. Each wa-details sets its own "animating" state while
-// it opens, so "Expand all" restyled every History entry once per entry:
-// 10 s for 250 entries. wa-switch fires "change" after updating "checked".
+// ":state(checked)" (its "checked" attribute is the initial value), but
+// while any rule in the page reads it through ":has()", e.g.
+// "#svn-subheader:has(wa-switch:state(checked)) ~ ...", Chromium answers
+// every custom-state change anywhere in the page with a broad restyle, not
+// limited to what that rule targets. Each wa-details sets its own
+// "animating" state while it opens, so "Expand all" restyled every History
+// entry once per entry: 10 s for 250 entries. Either switch's rules alone
+// did that, so neither may use ":has(:state())". wa-switch fires "change"
+// after updating "checked".
 document.addEventListener("change", (event) => {
     const toggle = event.target;
 
